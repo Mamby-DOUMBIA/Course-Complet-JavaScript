@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Météo App — JavaScript</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            min-height: 100vh;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 16px;
+        }
+
+        h1 { font-size: 28px; margin-bottom: 24px; opacity: 0.9; letter-spacing: 1px; }
+
+        /* Barre de recherche */
+        .recherche {
+            display: flex;
+            gap: 8px;
+            width: 100%;
+            max-width: 500px;
+            margin-bottom: 32px;
+        }
+
+        .recherche input {
+            flex: 1;
+            padding: 14px 18px;
+            border: none;
+            border-radius: 50px;
+            background: rgba(255,255,255,0.1);
+            color: white;
+            font-size: 16px;
+            outline: none;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.15);
+            transition: border-color 0.3s;
+        }
+
+        .recherche input::placeholder { color: rgba(255,255,255,0.4); }
+        .recherche input:focus { border-color: rgba(255,255,255,0.4); }
+
+        .recherche button {
+            padding: 14px 22px;
+            border: none;
+            border-radius: 50px;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            font-size: 18px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .recherche button:hover { background: rgba(255,255,255,0.3); }
+        .recherche button:active { transform: scale(0.95); }
+
+        /* Contenu principal */
+        #contenu { width: 100%; max-width: 500px; }
+
+        /* Carte météo principale */
+        .carte-meteo {
+            background: rgba(255,255,255,0.08);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            padding: 32px;
+            border: 1px solid rgba(255,255,255,0.1);
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .ville-nom { font-size: 28px; font-weight: 600; margin-bottom: 4px; }
+        .pays { font-size: 14px; opacity: 0.6; margin-bottom: 24px; }
+
+        .temperature-bloc {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            margin-bottom: 12px;
+        }
+
+        .temperature {
+            font-size: 72px;
+            font-weight: 200;
+            line-height: 1;
+        }
+
+        .emoji-meteo { font-size: 56px; }
+
+        .description {
+            font-size: 18px;
+            opacity: 0.7;
+            text-transform: capitalize;
+            margin-bottom: 28px;
+        }
+
+        /* Détails météo */
+        .details {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .detail-item {
+            background: rgba(255,255,255,0.07);
+            border-radius: 16px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .detail-icone { font-size: 20px; margin-bottom: 6px; }
+        .detail-valeur { font-size: 18px; font-weight: 600; }
+        .detail-label { font-size: 11px; opacity: 0.5; margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+        /* Prévisions */
+        .previsions {
+            margin-top: 20px;
+            background: rgba(255,255,255,0.08);
+            border-radius: 20px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .previsions h3 { font-size: 13px; opacity: 0.5; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
+
+        .jours-grille {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+            text-align: center;
+        }
+
+        .jour-item { font-size: 11px; }
+        .jour-nom { opacity: 0.6; margin-bottom: 4px; font-size: 10px; text-transform: uppercase; }
+        .jour-emoji { font-size: 18px; margin: 4px 0; }
+        .jour-temp-max { font-weight: 600; }
+        .jour-temp-min { opacity: 0.5; font-size: 10px; }
+
+        /* Villes récentes */
+        .villes-recentes {
+            margin-top: 20px;
+        }
+
+        .villes-recentes h3 { font-size: 12px; opacity: 0.5; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+
+        .villes-liste {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .ville-badge {
+            padding: 6px 14px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 20px;
+            font-size: 13px;
+            cursor: pointer;
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: all 0.2s;
+        }
+        .ville-badge:hover { background: rgba(255,255,255,0.2); }
+
+        /* États */
+        .etat-chargement, .etat-erreur {
+            text-align: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255,255,255,0.1);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 16px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .etat-erreur { color: #ff8a80; }
+        .etat-erreur .icone { font-size: 48px; margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+    <h1>🌤️ Météo</h1>
+
+    <div class="recherche">
+        <input type="text" id="inputVille" placeholder="Paris, Tokyo, New York..." />
+        <button id="btnRechercher" title="Rechercher">🔍</button>
+        <button id="btnGeo" title="Ma position">📍</button>
+    </div>
+
+    <div id="contenu">
+        <div class="etat-chargement" style="opacity:0.4">
+            <div style="font-size:48px">🌍</div>
+            <p>Recherchez une ville pour voir la météo</p>
+        </div>
+    </div>
+
+    <script>
+    // ═══════════════════════════════════════════════════════════════════════════
+    // APPLICATION MÉTÉO — Utilise l'API Open-Meteo (gratuite, sans clé)
+    // Documentation : https://open-meteo.com/
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    // ─── Configuration ────────────────────────────────────────────────────────
+    const CONFIG = {
+        GEO_API: "https://geocoding-api.open-meteo.com/v1/search",
+        METEO_API: "https://api.open-meteo.com/v1/forecast",
+        MAX_VILLES_RECENTES: 5
+    };
+
+    // ─── Codes météo WMO → description et emoji ────────────────────────────────
+    const CODES_METEO = {
+        0:  { desc: "Ciel dégagé",        emoji: "☀️" },
+        1:  { desc: "Principalement dégagé", emoji: "🌤️" },
+        2:  { desc: "Partiellement nuageux", emoji: "⛅" },
+        3:  { desc: "Couvert",             emoji: "☁️" },
+        45: { desc: "Brouillard",          emoji: "🌫️" },
+        48: { desc: "Brouillard givrant",  emoji: "🌫️" },
+        51: { desc: "Bruine légère",       emoji: "🌦️" },
+        53: { desc: "Bruine modérée",      emoji: "🌧️" },
+        61: { desc: "Pluie légère",        emoji: "🌧️" },
+        63: { desc: "Pluie modérée",       emoji: "🌧️" },
+        65: { desc: "Pluie forte",         emoji: "🌧️" },
+        71: { desc: "Neige légère",        emoji: "🌨️" },
+        73: { desc: "Neige modérée",       emoji: "❄️" },
+        75: { desc: "Neige forte",         emoji: "❄️" },
+        80: { desc: "Averses légères",     emoji: "🌦️" },
+        81: { desc: "Averses modérées",    emoji: "🌧️" },
+        95: { desc: "Orage",               emoji: "⛈️" },
+        99: { desc: "Orage avec grêle",    emoji: "⛈️" },
+    };
+
+    function getInfoMeteo(code) {
+        // Trouver le code le plus proche
+        const codes = Object.keys(CODES_METEO).map(Number).sort((a, b) => a - b);
+        const codeProche = codes.reduce((prev, curr) =>
+            Math.abs(curr - code) < Math.abs(prev - code) ? curr : prev
+        );
+        return CODES_METEO[codeProche] || { desc: "Inconnu", emoji: "🌡️" };
+    }
+
+    // ─── Service API ──────────────────────────────────────────────────────────
+    const MeteoService = {
+        async rechercherVille(nom) {
+            const url = `${CONFIG.GEO_API}?name=${encodeURIComponent(nom)}&count=1&language=fr&format=json`;
+            const res = await fetch(url);
+            const data = await res.json();
+            if (!data.results?.length) throw new Error(`Ville "${nom}" introuvable`);
+            return data.results[0];
+        },
+
+        async getMeteo(lat, lon) {
+            const params = new URLSearchParams({
+                latitude: lat,
+                longitude: lon,
+                current: "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day",
+                daily: "weather_code,temperature_2m_max,temperature_2m_min",
+                wind_speed_unit: "kmh",
+                timezone: "auto",
+                forecast_days: 7
+            });
+            const res = await fetch(`${CONFIG.METEO_API}?${params}`);
+            return res.json();
+        },
+
+        async getMeteoParCoords(lat, lon) {
+            // Géocodage inverse
+            const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=fr`;
+            const res = await fetch(url, { headers: { "User-Agent": "MeteoApp/1.0" } });
+            const data = await res.json();
+            return {
+                name: data.address?.city || data.address?.town || data.address?.village || "Ma position",
+                country: data.address?.country || "",
+                latitude: lat,
+                longitude: lon
+            };
+        }
+    };
+
+    // ─── Stockage villes récentes ─────────────────────────────────────────────
+    const VillesRecentes = {
+        get() {
+            try { return JSON.parse(localStorage.getItem("meteo_villes") || "[]"); }
+            catch { return []; }
+        },
+        ajouter(ville) {
+            let villes = this.get().filter(v => v.name !== ville.name);
+            villes.unshift({ name: ville.name, country: ville.country, latitude: ville.latitude, longitude: ville.longitude });
+            if (villes.length > CONFIG.MAX_VILLES_RECENTES) villes = villes.slice(0, CONFIG.MAX_VILLES_RECENTES);
+            localStorage.setItem("meteo_villes", JSON.stringify(villes));
+        }
+    };
+
+    // ─── Rendu de l'interface ─────────────────────────────────────────────────
+    const contenu = document.getElementById("contenu");
+
+    function afficherChargement(msg = "Chargement...") {
+        contenu.innerHTML = `
+            <div class="etat-chargement">
+                <div class="spinner"></div>
+                <p>${msg}</p>
+            </div>`;
+    }
+
+    function afficherErreur(msg) {
+        contenu.innerHTML = `
+            <div class="etat-erreur">
+                <div class="icone">😕</div>
+                <p>${msg}</p>
+            </div>`;
+    }
+
+    function afficherMeteo(lieu, meteo) {
+        const actuel = meteo.current;
+        const journalier = meteo.daily;
+        const info = getInfoMeteo(actuel.weather_code);
+        const temp = Math.round(actuel.temperature_2m);
+        const ressenti = Math.round(actuel.apparent_temperature);
+
+        // Jours de la semaine
+        const joursNoms = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
+        const joursHTML = journalier.time.map((date, i) => {
+            const d = new Date(date);
+            const nom = i === 0 ? "Auj." : joursNoms[d.getDay()];
+            const infoJ = getInfoMeteo(journalier.weather_code[i]);
+            return `
+                <div class="jour-item">
+                    <div class="jour-nom">${nom}</div>
+                    <div class="jour-emoji">${infoJ.emoji}</div>
+                    <div class="jour-temp-max">${Math.round(journalier.temperature_2m_max[i])}°</div>
+                    <div class="jour-temp-min">${Math.round(journalier.temperature_2m_min[i])}°</div>
+                </div>`;
+        }).join("");
+
+        // Villes récentes
+        const recentes = VillesRecentes.get();
+        const recentesHTML = recentes.length > 0 ? `
+            <div class="villes-recentes">
+                <h3>Récentes</h3>
+                <div class="villes-liste">
+                    ${recentes.map(v => `<div class="ville-badge" data-lat="${v.latitude}" data-lon="${v.longitude}" data-nom="${v.name}">${v.name}</div>`).join("")}
+                </div>
+            </div>` : "";
+
+        contenu.innerHTML = `
+            <div class="carte-meteo">
+                <div class="ville-nom">${lieu.name}</div>
+                <div class="pays">${lieu.country || ""} • ${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>
+
+                <div class="temperature-bloc">
+                    <div class="temperature">${temp}°</div>
+                    <div class="emoji-meteo">${info.emoji}</div>
+                </div>
+                <div class="description">${info.desc} · Ressenti ${ressenti}°</div>
+
+                <div class="details">
+                    <div class="detail-item">
+                        <div class="detail-icone">💧</div>
+                        <div class="detail-valeur">${actuel.relative_humidity_2m}%</div>
+                        <div class="detail-label">Humidité</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-icone">💨</div>
+                        <div class="detail-valeur">${Math.round(actuel.wind_speed_10m)}</div>
+                        <div class="detail-label">km/h</div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-icone">${actuel.is_day ? "🌞" : "🌙"}</div>
+                        <div class="detail-valeur">${actuel.is_day ? "Jour" : "Nuit"}</div>
+                        <div class="detail-label">Période</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="previsions">
+                <h3>📅 Prévisions 7 jours</h3>
+                <div class="jours-grille">${joursHTML}</div>
+            </div>
+
+            ${recentesHTML}`;
+
+        // Villes récentes — clic
+        contenu.querySelectorAll(".ville-badge").forEach(badge => {
+            badge.addEventListener("click", () => {
+                lancerRecherche({ nom: badge.dataset.nom, lat: badge.dataset.lat, lon: badge.dataset.lon });
+            });
+        });
+    }
+
+    // ─── Logique principale ───────────────────────────────────────────────────
+    async function lancerRecherche({ nom, lat, lon } = {}) {
+        afficherChargement();
+        try {
+            let lieu;
+            if (lat && lon) {
+                lieu = { name: nom, country: "", latitude: parseFloat(lat), longitude: parseFloat(lon) };
+            } else {
+                lieu = await MeteoService.rechercherVille(nom);
+            }
+            const meteo = await MeteoService.getMeteo(lieu.latitude, lieu.longitude);
+            VillesRecentes.ajouter(lieu);
+            afficherMeteo(lieu, meteo);
+        } catch (err) {
+            afficherErreur(err.message);
+        }
+    }
+
+    // ─── Événements ───────────────────────────────────────────────────────────
+    const inputVille = document.getElementById("inputVille");
+    const btnRechercher = document.getElementById("btnRechercher");
+    const btnGeo = document.getElementById("btnGeo");
+
+    btnRechercher.addEventListener("click", () => {
+        const ville = inputVille.value.trim();
+        if (ville) lancerRecherche({ nom: ville });
+    });
+
+    inputVille.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+            const ville = inputVille.value.trim();
+            if (ville) lancerRecherche({ nom: ville });
+        }
+    });
+
+    btnGeo.addEventListener("click", () => {
+        if (!navigator.geolocation) {
+            afficherErreur("Géolocalisation non supportée par ce navigateur.");
+            return;
+        }
+        afficherChargement("📍 Localisation en cours...");
+        navigator.geolocation.getCurrentPosition(
+            async pos => {
+                try {
+                    const { latitude, longitude } = pos.coords;
+                    const lieu = await MeteoService.getMeteoParCoords(latitude, longitude);
+                    const meteo = await MeteoService.getMeteo(latitude, longitude);
+                    VillesRecentes.ajouter(lieu);
+                    afficherMeteo(lieu, meteo);
+                } catch (err) {
+                    afficherErreur("Impossible de récupérer la météo pour votre position.");
+                }
+            },
+            err => afficherErreur("Accès à la position refusé.")
+        );
+    });
+
+    // Charger Paris par défaut
+    lancerRecherche({ nom: "Paris" });
+    </script>
+</body>
+</html>

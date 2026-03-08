@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinanceTrack — Gestionnaire de Budget</title>
+    <style>
+        :root {
+            --primary: #6c5ce7;
+            --success: #00b894;
+            --danger:  #d63031;
+            --warning: #fdcb6e;
+            --bg:      #f8f9fe;
+            --card:    #ffffff;
+            --text:    #2d3436;
+            --muted:   #636e72;
+            --border:  #dfe6e9;
+            --shadow:  0 4px 20px rgba(108,92,231,.12);
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Segoe UI',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+
+        /* Header */
+        header { background:var(--primary); color:#fff; padding:20px 24px; display:flex; justify-content:space-between; align-items:center; }
+        header h1 { font-size:1.4em; }
+        #resume-header { display:flex; gap:24px; }
+        .resume-stat { text-align:center; }
+        .resume-stat span { display:block; font-size:.75em; opacity:.8; }
+        .resume-stat strong { font-size:1.15em; }
+
+        /* Layout */
+        .container { max-width:900px; margin:0 auto; padding:24px 16px; }
+
+        /* Solde total */
+        .solde-card { background:var(--card); border-radius:16px; padding:28px; text-align:center;
+                      box-shadow:var(--shadow); margin-bottom:24px; }
+        .solde-card h2 { color:var(--muted); font-size:.9em; text-transform:uppercase; letter-spacing:.1em; }
+        .solde-montant { font-size:2.8em; font-weight:700; margin:8px 0; transition:color .3s; }
+        .solde-montant.positif { color:var(--success); }
+        .solde-montant.negatif { color:var(--danger); }
+
+        /* Grille principale */
+        .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+        @media(max-width:600px){ .grid { grid-template-columns:1fr; } }
+
+        /* Formulaire */
+        .card { background:var(--card); border-radius:16px; padding:24px; box-shadow:var(--shadow); }
+        .card h3 { margin-bottom:16px; color:var(--primary); font-size:1em; }
+        .form-group { margin-bottom:14px; }
+        .form-group label { display:block; font-size:.85em; color:var(--muted); margin-bottom:4px; font-weight:600; }
+        .form-group input, .form-group select {
+            width:100%; padding:10px 14px; border:2px solid var(--border);
+            border-radius:10px; font-size:.95em; transition:border .2s;
+        }
+        .form-group input:focus, .form-group select:focus { outline:none; border-color:var(--primary); }
+
+        /* Boutons */
+        .btn-group { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:4px; }
+        .btn { padding:11px; border:none; border-radius:10px; font-size:.95em;
+               font-weight:600; cursor:pointer; transition:transform .15s, opacity .15s; }
+        .btn:hover { opacity:.88; transform:translateY(-1px); }
+        .btn:active { transform:translateY(0); }
+        .btn--revenu  { background:var(--success); color:#fff; }
+        .btn--depense { background:var(--danger);  color:#fff; }
+
+        /* Stats */
+        .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+        .stat-box { padding:14px; border-radius:12px; text-align:center; }
+        .stat-box.revenu  { background:#e8f8f5; border:1px solid #a8e6cf; }
+        .stat-box.depense { background:#fdecea; border:1px solid #fab1a0; }
+        .stat-box span { font-size:.8em; color:var(--muted); display:block; }
+        .stat-box strong { font-size:1.2em; display:block; margin-top:2px; }
+        .stat-box.revenu strong  { color:var(--success); }
+        .stat-box.depense strong { color:var(--danger);  }
+
+        /* Transactions */
+        .transactions { flex:1; }
+        .transactions-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+        .filter-groupe { display:flex; gap:6px; }
+        .filter-btn { padding:5px 12px; border:1.5px solid var(--border); border-radius:20px;
+                      background:none; font-size:.8em; cursor:pointer; transition:all .2s; }
+        .filter-btn.active { background:var(--primary); color:#fff; border-color:var(--primary); }
+
+        #liste-transactions { list-style:none; max-height:340px; overflow-y:auto; }
+        .transaction-item { display:flex; align-items:center; padding:11px 12px; border-radius:10px;
+                            margin-bottom:6px; background:#fafafa; border:1px solid var(--border);
+                            animation:slideIn .25s ease-out; }
+        @keyframes slideIn { from{opacity:0;transform:translateX(-12px)} to{opacity:1;transform:translateX(0)} }
+        .transaction-item:hover { background:#f0f0f8; }
+        .transaction-icone { font-size:1.4em; margin-right:10px; width:36px; text-align:center; }
+        .transaction-info { flex:1; }
+        .transaction-info .desc { font-weight:600; font-size:.92em; }
+        .transaction-info .meta { font-size:.75em; color:var(--muted); }
+        .transaction-montant { font-weight:700; font-size:1em; margin-right:10px; }
+        .transaction-montant.positif { color:var(--success); }
+        .transaction-montant.negatif { color:var(--danger); }
+        .btn-suppr { background:none; border:none; cursor:pointer; color:var(--border);
+                     font-size:1.1em; padding:2px 6px; border-radius:4px; transition:color .2s; }
+        .btn-suppr:hover { color:var(--danger); }
+
+        /* Graphique simple */
+        .chart-bar { height:8px; border-radius:4px; background:var(--border); overflow:hidden; margin:4px 0 12px; }
+        .chart-fill { height:100%; border-radius:4px; transition:width .6s ease; }
+
+        .vide { text-align:center; padding:32px; color:var(--muted); font-size:.9em; }
+        .badge { display:inline-block; padding:2px 8px; border-radius:12px; font-size:.72em; font-weight:600; margin-left:6px; }
+        .badge--revenu  { background:#a8e6cf; color:#00695c; }
+        .badge--depense { background:#fab1a0; color:#b71c1c; }
+
+        /* Notification toast */
+        #toast { position:fixed; bottom:24px; right:24px; padding:12px 20px; border-radius:10px;
+                 color:#fff; font-weight:600; font-size:.9em; transform:translateY(80px);
+                 opacity:0; transition:all .3s; pointer-events:none; z-index:999; }
+        #toast.show { transform:translateY(0); opacity:1; }
+        #toast.success { background:var(--success); }
+        #toast.error   { background:var(--danger); }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>💰 FinanceTrack</h1>
+    <div id="resume-header">
+        <div class="resume-stat">
+            <span>Revenus</span>
+            <strong id="h-revenus">0 €</strong>
+        </div>
+        <div class="resume-stat">
+            <span>Dépenses</span>
+            <strong id="h-depenses">0 €</strong>
+        </div>
+    </div>
+</header>
+
+<div class="container">
+
+    <!-- Solde total -->
+    <div class="solde-card">
+        <h2>Solde Total</h2>
+        <div class="solde-montant positif" id="solde-total">0,00 €</div>
+        <div style="margin-top:10px">
+            <div class="chart-bar">
+                <div class="chart-fill" id="chart-fill" style="width:0%;background:var(--success)"></div>
+            </div>
+            <small id="chart-label" style="color:var(--muted);font-size:.78em">Aucune transaction</small>
+        </div>
+    </div>
+
+    <div class="grid">
+
+        <!-- Formulaire d'ajout -->
+        <div class="card">
+            <h3>➕ Nouvelle Transaction</h3>
+
+            <div class="form-group">
+                <label>Description</label>
+                <input id="input-desc" type="text" placeholder="Ex : Salaire, Loyer, Courses...">
+            </div>
+
+            <div class="form-group">
+                <label>Montant (€)</label>
+                <input id="input-montant" type="number" step="0.01" min="0.01" placeholder="0,00">
+            </div>
+
+            <div class="form-group">
+                <label>Catégorie</label>
+                <select id="input-categorie">
+                    <optgroup label="💚 Revenus">
+                        <option value="salaire">💼 Salaire</option>
+                        <option value="freelance">💻 Freelance</option>
+                        <option value="investissement">📈 Investissement</option>
+                        <option value="autre-revenu">🎁 Autre revenu</option>
+                    </optgroup>
+                    <optgroup label="❤️ Dépenses">
+                        <option value="logement">🏠 Logement</option>
+                        <option value="alimentation">🛒 Alimentation</option>
+                        <option value="transport">🚗 Transport</option>
+                        <option value="sante">🏥 Santé</option>
+                        <option value="loisirs">🎮 Loisirs</option>
+                        <option value="autre-depense">📦 Autre dépense</option>
+                    </optgroup>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Date</label>
+                <input id="input-date" type="date">
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn--revenu"  id="btn-revenu">💚 Revenu</button>
+                <button class="btn btn--depense" id="btn-depense">❤️ Dépense</button>
+            </div>
+        </div>
+
+        <!-- Transactions + Stats -->
+        <div class="card transactions">
+            <div class="stats">
+                <div class="stat-box revenu">
+                    <span>Total Revenus</span>
+                    <strong id="stat-revenus">0,00 €</strong>
+                </div>
+                <div class="stat-box depense">
+                    <span>Total Dépenses</span>
+                    <strong id="stat-depenses">0,00 €</strong>
+                </div>
+            </div>
+
+            <div class="transactions-header">
+                <h3 style="font-size:.9em">🕒 Historique</h3>
+                <div class="filter-groupe">
+                    <button class="filter-btn active" data-filter="tout">Tout</button>
+                    <button class="filter-btn" data-filter="revenu">Revenus</button>
+                    <button class="filter-btn" data-filter="depense">Dépenses</button>
+                </div>
+            </div>
+
+            <ul id="liste-transactions">
+                <li class="vide">Aucune transaction.<br>Ajoutez-en une ci-contre !</li>
+            </ul>
+        </div>
+
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+    // ─── État de l'application ────────────────────────────
+    let transactions = JSON.parse(localStorage.getItem("fintrack_transactions") || "[]");
+    let filtreActif = "tout";
+
+    // ─── Icônes par catégorie ─────────────────────────────
+    const ICONES = {
+        salaire:"💼", freelance:"💻", investissement:"📈", "autre-revenu":"🎁",
+        logement:"🏠", alimentation:"🛒", transport:"🚗", sante:"🏥",
+        loisirs:"🎮", "autre-depense":"📦"
+    };
+
+    // ─── Formater un montant en euros ─────────────────────
+    function fmt(montant) {
+        return montant.toLocaleString("fr-FR", { minimumFractionDigits:2, maximumFractionDigits:2 }) + " €";
+    }
+
+    // ─── Calculer les statistiques ────────────────────────
+    function calculerStats() {
+        const revenus   = transactions.filter(t => t.type === "revenu").reduce((s,t) => s + t.montant, 0);
+        const depenses  = transactions.filter(t => t.type === "depense").reduce((s,t) => s + t.montant, 0);
+        const solde     = revenus - depenses;
+        return { revenus, depenses, solde };
+    }
+
+    // ─── Mettre à jour l'interface ────────────────────────
+    function mettreAJourUI() {
+        const { revenus, depenses, solde } = calculerStats();
+
+        // Solde principal
+        const sElem = document.getElementById("solde-total");
+        sElem.textContent = fmt(solde);
+        sElem.className   = "solde-montant " + (solde >= 0 ? "positif" : "negatif");
+
+        // Header
+        document.getElementById("h-revenus").textContent  = fmt(revenus);
+        document.getElementById("h-depenses").textContent = fmt(depenses);
+
+        // Stats
+        document.getElementById("stat-revenus").textContent  = fmt(revenus);
+        document.getElementById("stat-depenses").textContent = fmt(depenses);
+
+        // Graphique
+        const total = revenus + depenses;
+        const pct   = total > 0 ? Math.round((revenus / total) * 100) : 0;
+        const fill  = document.getElementById("chart-fill");
+        fill.style.width      = pct + "%";
+        fill.style.background = solde >= 0 ? "var(--success)" : "var(--danger)";
+        document.getElementById("chart-label").textContent =
+            total > 0 ? `${pct}% revenus — ${100-pct}% dépenses` : "Aucune transaction";
+
+        // Sauvegarder
+        localStorage.setItem("fintrack_transactions", JSON.stringify(transactions));
+
+        // Afficher la liste
+        afficherTransactions();
+    }
+
+    // ─── Afficher les transactions ────────────────────────
+    function afficherTransactions() {
+        const liste    = document.getElementById("liste-transactions");
+        const filtrees = filtreActif === "tout"
+            ? transactions
+            : transactions.filter(t => t.type === filtreActif);
+
+        if (filtrees.length === 0) {
+            liste.innerHTML = `<li class="vide">${
+                filtreActif === "tout"
+                    ? "Aucune transaction.<br>Ajoutez-en une ci-contre !"
+                    : "Aucune transaction dans cette catégorie."
+            }</li>`;
+            return;
+        }
+
+        // Trier par date décroissante
+        const triees = [...filtrees].sort((a,b) => new Date(b.date) - new Date(a.date));
+
+        liste.innerHTML = triees.map(t => `
+            <li class="transaction-item">
+                <span class="transaction-icone">${ICONES[t.categorie] || (t.type==="revenu" ? "💚" : "❤️")}</span>
+                <div class="transaction-info">
+                    <div class="desc">${t.description}
+                        <span class="badge badge--${t.type}">${t.type}</span>
+                    </div>
+                    <div class="meta">${new Date(t.date).toLocaleDateString("fr-FR",{day:"2-digit",month:"short",year:"numeric"})}</div>
+                </div>
+                <span class="transaction-montant ${t.type === "revenu" ? "positif" : "negatif"}">
+                    ${t.type === "revenu" ? "+" : "−"}${fmt(t.montant)}
+                </span>
+                <button class="btn-suppr" onclick="supprimerTransaction('${t.id}')" title="Supprimer">✕</button>
+            </li>
+        `).join("");
+    }
+
+    // ─── Ajouter une transaction ──────────────────────────
+    function ajouterTransaction(type) {
+        const desc     = document.getElementById("input-desc").value.trim();
+        const montant  = parseFloat(document.getElementById("input-montant").value);
+        const categorie= document.getElementById("input-categorie").value;
+        const date     = document.getElementById("input-date").value;
+
+        // Validation
+        if (!desc) {
+            toast("Entrez une description !", "error"); return;
+        }
+        if (!montant || montant <= 0 || isNaN(montant)) {
+            toast("Entrez un montant valide !", "error"); return;
+        }
+        if (!date) {
+            toast("Sélectionnez une date !", "error"); return;
+        }
+
+        // Créer la transaction
+        const transaction = {
+            id:          crypto.randomUUID(),
+            description: desc,
+            montant:     montant,
+            type:        type,
+            categorie:   categorie,
+            date:        date
+        };
+
+        transactions.unshift(transaction);
+        mettreAJourUI();
+
+        // Réinitialiser le formulaire
+        document.getElementById("input-desc").value    = "";
+        document.getElementById("input-montant").value = "";
+        document.getElementById("input-date").value    = new Date().toISOString().split("T")[0];
+
+        toast(
+            type === "revenu"
+                ? `💚 Revenu de ${fmt(montant)} ajouté !`
+                : `❤️ Dépense de ${fmt(montant)} ajoutée !`,
+            "success"
+        );
+    }
+
+    // ─── Supprimer une transaction ────────────────────────
+    function supprimerTransaction(id) {
+        transactions = transactions.filter(t => t.id !== id);
+        mettreAJourUI();
+        toast("Transaction supprimée.", "success");
+    }
+
+    // ─── Toast notification ───────────────────────────────
+    function toast(message, type = "success") {
+        const el = document.getElementById("toast");
+        el.textContent  = message;
+        el.className    = `show ${type}`;
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => { el.className = type; }, 2800);
+    }
+
+    // ─── Filtres ──────────────────────────────────────────
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            filtreActif = btn.dataset.filter;
+            afficherTransactions();
+        });
+    });
+
+    // ─── Boutons d'ajout ──────────────────────────────────
+    document.getElementById("btn-revenu") .addEventListener("click", () => ajouterTransaction("revenu"));
+    document.getElementById("btn-depense").addEventListener("click", () => ajouterTransaction("depense"));
+
+    // ─── Permettre Entrée dans les inputs ─────────────────
+    ["input-desc","input-montant","input-date"].forEach(id => {
+        document.getElementById(id).addEventListener("keypress", e => {
+            if (e.key === "Enter") ajouterTransaction("depense");
+        });
+    });
+
+    // ─── Initialisation ───────────────────────────────────
+    document.getElementById("input-date").value = new Date().toISOString().split("T")[0];
+
+    // Données de démonstration si aucune transaction
+    if (transactions.length === 0) {
+        const maintenant = new Date();
+        const fmt_date = (offset=0) => {
+            const d = new Date(maintenant);
+            d.setDate(d.getDate() - offset);
+            return d.toISOString().split("T")[0];
+        };
+        transactions = [
+            { id:crypto.randomUUID(), description:"Salaire Novembre",  montant:2800, type:"revenu",  categorie:"salaire",      date:fmt_date(2) },
+            { id:crypto.randomUUID(), description:"Loyer",             montant:850,  type:"depense", categorie:"logement",     date:fmt_date(3) },
+            { id:crypto.randomUUID(), description:"Courses Carrefour", montant:95,   type:"depense", categorie:"alimentation", date:fmt_date(5) },
+            { id:crypto.randomUUID(), description:"Abonnement Netflix", montant:17,   type:"depense", categorie:"loisirs",      date:fmt_date(7) },
+            { id:crypto.randomUUID(), description:"Freelance client A", montant:450,  type:"revenu",  categorie:"freelance",    date:fmt_date(10) },
+        ];
+    }
+
+    mettreAJourUI();
+</script>
+</body>
+</html>

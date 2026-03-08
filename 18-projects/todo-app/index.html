@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestionnaire de Tâches</title>
+    <style>
+        *{box-sizing:border-box;margin:0;padding:0}
+        :root{
+            --primary:#6c5ce7;--primary-light:#a29bfe;
+            --success:#00b894;--danger:#e17055;--warning:#fdcb6e;
+            --bg:#0f0f1a;--surface:#1a1a2e;--surface2:#24243e;
+            --text:#e2e2f0;--text-muted:rgba(226,226,240,0.45);
+            --border:rgba(255,255,255,0.07);
+            --radius:12px;--shadow:0 8px 32px rgba(0,0,0,0.4);
+        }
+        body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:24px 16px}
+        .app{max-width:680px;margin:0 auto}
+
+        /* Header */
+        header{text-align:center;margin-bottom:32px}
+        header h1{font-size:2em;font-weight:700;background:linear-gradient(135deg,var(--primary-light),var(--primary));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px}
+        header p{color:var(--text-muted);font-size:14px}
+
+        /* Stats bar */
+        .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:24px}
+        .stat-card{background:var(--surface);border-radius:var(--radius);padding:14px;text-align:center;border:1px solid var(--border)}
+        .stat-val{font-size:1.8em;font-weight:700;color:var(--primary-light)}
+        .stat-lbl{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+        .stat-card.success .stat-val{color:var(--success)}
+        .stat-card.danger .stat-val{color:var(--danger)}
+        .stat-card.warning .stat-val{color:var(--warning)}
+
+        /* Formulaire d'ajout */
+        .ajout-card{background:var(--surface);border-radius:var(--radius);padding:20px;margin-bottom:20px;border:1px solid var(--border);box-shadow:var(--shadow)}
+        .ajout-card h2{font-size:14px;color:var(--text-muted);text-transform:uppercase;letter-spacing:2px;margin-bottom:14px}
+        .ajout-form{display:flex;gap:10px;flex-wrap:wrap}
+        .ajout-form input[type="text"]{flex:1;min-width:200px;padding:12px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:15px;outline:none;transition:border-color .2s}
+        .ajout-form input[type="text"]:focus{border-color:var(--primary)}
+        .ajout-form input[type="text"]::placeholder{color:var(--text-muted)}
+        .ajout-form select{padding:12px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:14px;outline:none;cursor:pointer}
+        .ajout-form select option{background:var(--surface2)}
+        .btn-ajouter{padding:12px 22px;background:var(--primary);border:none;border-radius:var(--radius);color:white;font-size:14px;font-weight:600;cursor:pointer;transition:all .2s;white-space:nowrap}
+        .btn-ajouter:hover{background:var(--primary-light);transform:translateY(-1px)}
+        .btn-ajouter:active{transform:translateY(0)}
+
+        /* Filtres & tri */
+        .controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+        .controls .search{flex:1;min-width:160px;position:relative}
+        .controls .search input{width:100%;padding:10px 14px 10px 36px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:14px;outline:none;transition:border-color .2s}
+        .controls .search input:focus{border-color:var(--primary)}
+        .controls .search::before{content:"🔍";position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:14px}
+        .filtre-group{display:flex;gap:6px;flex-wrap:wrap}
+        .btn-filtre{padding:8px 14px;background:var(--surface);border:1px solid var(--border);border-radius:20px;color:var(--text-muted);font-size:12px;cursor:pointer;transition:all .2s}
+        .btn-filtre.actif{background:var(--primary);border-color:var(--primary);color:white}
+        .btn-trier{padding:8px 14px;background:var(--surface);border:1px solid var(--border);border-radius:20px;color:var(--text-muted);font-size:12px;cursor:pointer;transition:all .2s}
+        .btn-trier:hover{border-color:var(--primary-light);color:var(--primary-light)}
+        .btn-danger-sm{padding:8px 14px;background:rgba(225,112,85,0.12);border:1px solid rgba(225,112,85,0.25);border-radius:20px;color:var(--danger);font-size:12px;cursor:pointer;transition:all .2s}
+        .btn-danger-sm:hover{background:var(--danger);color:white}
+
+        /* Barre de progression */
+        .progress-bar{height:4px;background:rgba(255,255,255,0.07);border-radius:2px;margin-bottom:20px;overflow:hidden}
+        .progress-fill{height:100%;background:linear-gradient(90deg,var(--primary),var(--success));border-radius:2px;transition:width .5s ease}
+
+        /* Liste des tâches */
+        .taches-liste{display:flex;flex-direction:column;gap:8px}
+        .tache{
+            background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+            padding:14px 16px;display:flex;align-items:center;gap:12px;
+            transition:all .25s;position:relative;overflow:hidden;
+        }
+        .tache:hover{border-color:rgba(162,155,254,0.25);box-shadow:0 4px 16px rgba(0,0,0,0.2)}
+        .tache.terminee{opacity:.55}
+        .tache.terminee .tache-texte{text-decoration:line-through;color:var(--text-muted)}
+        .tache::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px 0 0 3px;background:var(--primary)}
+        .tache.prio-haute::before{background:var(--danger)}
+        .tache.prio-normale::before{background:var(--primary)}
+        .tache.prio-basse::before{background:var(--success)}
+        .checkbox{width:22px;height:22px;border:2px solid var(--border);border-radius:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:all .2s}
+        .checkbox:hover{border-color:var(--primary-light)}
+        .checkbox.checked{background:var(--success);border-color:var(--success)}
+        .checkbox.checked::after{content:"✓";color:white;font-size:13px;font-weight:700}
+        .tache-info{flex:1;min-width:0}
+        .tache-texte{font-size:15px;word-break:break-word;margin-bottom:4px}
+        .tache-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        .badge{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+        .badge-haute{background:rgba(225,112,85,0.18);color:var(--danger)}
+        .badge-normale{background:rgba(108,92,231,0.18);color:var(--primary-light)}
+        .badge-basse{background:rgba(0,184,148,0.18);color:var(--success)}
+        .badge-cat{background:rgba(255,255,255,0.07);color:var(--text-muted);font-weight:400}
+        .tache-date{font-size:11px;color:var(--text-muted)}
+        .tache-actions{display:flex;gap:6px;flex-shrink:0}
+        .btn-icone{width:32px;height:32px;border:none;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;transition:all .2s}
+        .btn-edit{background:rgba(162,155,254,0.1);color:var(--primary-light)}
+        .btn-edit:hover{background:var(--primary-light);color:#1e1e2e}
+        .btn-delete{background:rgba(225,112,85,0.1);color:var(--danger)}
+        .btn-delete:hover{background:var(--danger);color:white}
+        .vide{text-align:center;padding:48px 20px;color:var(--text-muted)}
+        .vide .icon{font-size:3em;margin-bottom:12px}
+        .vide p{font-size:15px}
+
+        /* Modal d'édition */
+        .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:100;align-items:center;justify-content:center;padding:16px}
+        .modal-overlay.visible{display:flex}
+        .modal{background:var(--surface);border-radius:16px;padding:28px;width:100%;max-width:440px;border:1px solid var(--border);box-shadow:0 24px 60px rgba(0,0,0,0.6)}
+        .modal h2{font-size:16px;margin-bottom:20px;color:var(--primary-light)}
+        .modal .champ{margin-bottom:14px}
+        .modal .champ label{display:block;font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+        .modal .champ input,.modal .champ select{width:100%;padding:12px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:14px;outline:none;transition:border-color .2s}
+        .modal .champ input:focus,.modal .champ select:focus{border-color:var(--primary)}
+        .modal .champ select option{background:var(--surface2)}
+        .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+        .btn-modal{padding:10px 20px;border-radius:var(--radius);font-size:14px;font-weight:500;cursor:pointer;transition:all .2s;border:none}
+        .btn-modal.annuler{background:var(--surface2);color:var(--text-muted)}
+        .btn-modal.annuler:hover{color:var(--text)}
+        .btn-modal.sauvegarder{background:var(--primary);color:white}
+        .btn-modal.sauvegarder:hover{background:var(--primary-light)}
+
+        /* Animations */
+        @keyframes slideIn{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes slideOut{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(30px)}}
+        .slide-in{animation:slideIn .25s ease}
+
+        @media(max-width:480px){
+            .stats{grid-template-columns:repeat(2,1fr)}
+            .ajout-form{flex-direction:column}
+            .ajout-form input[type="text"]{min-width:unset}
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <header>
+        <h1>✅ TaskFlow</h1>
+        <p>Votre gestionnaire de tâches intelligent</p>
+    </header>
+
+    <!-- Statistiques -->
+    <div class="stats">
+        <div class="stat-card"><div class="stat-val" id="stat-total">0</div><div class="stat-lbl">Total</div></div>
+        <div class="stat-card success"><div class="stat-val" id="stat-faites">0</div><div class="stat-lbl">Terminées</div></div>
+        <div class="stat-card danger"><div class="stat-val" id="stat-restantes">0</div><div class="stat-lbl">Restantes</div></div>
+        <div class="stat-card warning"><div class="stat-val" id="stat-hautes">0</div><div class="stat-lbl">Urgentes</div></div>
+    </div>
+
+    <!-- Barre de progression -->
+    <div class="progress-bar"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+
+    <!-- Formulaire d'ajout -->
+    <div class="ajout-card">
+        <h2>Nouvelle tâche</h2>
+        <div class="ajout-form">
+            <input type="text" id="input-tache" placeholder="Que devez-vous faire ?">
+            <select id="sel-priorite">
+                <option value="normale">🟦 Normale</option>
+                <option value="haute">🔴 Haute</option>
+                <option value="basse">🟢 Basse</option>
+            </select>
+            <select id="sel-categorie">
+                <option value="général">📁 Général</option>
+                <option value="travail">💼 Travail</option>
+                <option value="personnel">🏠 Personnel</option>
+                <option value="santé">💪 Santé</option>
+                <option value="courses">🛒 Courses</option>
+                <option value="étude">📚 Étude</option>
+            </select>
+            <button class="btn-ajouter" id="btn-ajouter">+ Ajouter</button>
+        </div>
+    </div>
+
+    <!-- Contrôles -->
+    <div class="controls">
+        <div class="search"><input type="text" id="input-recherche" placeholder="Rechercher..."></div>
+        <div class="filtre-group">
+            <button class="btn-filtre actif" data-filtre="toutes">Toutes</button>
+            <button class="btn-filtre" data-filtre="actives">Actives</button>
+            <button class="btn-filtre" data-filtre="terminées">Faites</button>
+        </div>
+        <button class="btn-trier" id="btn-trier">Trier ↕</button>
+        <button class="btn-danger-sm" id="btn-effacer-faites">🗑 Effacer faites</button>
+    </div>
+
+    <!-- Liste des tâches -->
+    <div class="taches-liste" id="liste-taches"></div>
+</div>
+
+<!-- Modal d'édition -->
+<div class="modal-overlay" id="modal">
+    <div class="modal">
+        <h2>✏️ Modifier la tâche</h2>
+        <div class="champ"><label>Texte</label><input type="text" id="edit-texte"></div>
+        <div class="champ"><label>Priorité</label>
+            <select id="edit-priorite">
+                <option value="normale">🟦 Normale</option>
+                <option value="haute">🔴 Haute</option>
+                <option value="basse">🟢 Basse</option>
+            </select>
+        </div>
+        <div class="champ"><label>Catégorie</label>
+            <select id="edit-categorie">
+                <option value="général">📁 Général</option>
+                <option value="travail">💼 Travail</option>
+                <option value="personnel">🏠 Personnel</option>
+                <option value="santé">💪 Santé</option>
+                <option value="courses">🛒 Courses</option>
+                <option value="étude">📚 Étude</option>
+            </select>
+        </div>
+        <div class="modal-actions">
+            <button class="btn-modal annuler" id="btn-annuler">Annuler</button>
+            <button class="btn-modal sauvegarder" id="btn-sauvegarder">Sauvegarder</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  ÉTAT
+// ═══════════════════════════════════════════════════════
+const CLE_STOCKAGE = "taskflow_taches";
+
+let taches     = chargerTaches();
+let filtre     = "toutes";
+let recherche  = "";
+let triMode    = "date-desc"; // "date-desc" | "date-asc" | "prio" | "alpha"
+let editId     = null;
+
+// ═══════════════════════════════════════════════════════
+//  PERSISTANCE
+// ═══════════════════════════════════════════════════════
+function chargerTaches() {
+    try { return JSON.parse(localStorage.getItem(CLE_STOCKAGE) || "[]"); }
+    catch { return []; }
+}
+function sauvegarderTaches() {
+    localStorage.setItem(CLE_STOCKAGE, JSON.stringify(taches));
+}
+
+// ═══════════════════════════════════════════════════════
+//  CRUD
+// ═══════════════════════════════════════════════════════
+function ajouterTache(texte, priorite, categorie) {
+    taches.unshift({
+        id:        Date.now(),
+        texte:     texte.trim(),
+        priorite,
+        categorie,
+        terminee:  false,
+        creeA:     new Date().toISOString()
+    });
+    sauvegarderTaches();
+    rendu();
+}
+
+function basculer(id) {
+    const t = taches.find(t => t.id === id);
+    if (t) { t.terminee = !t.terminee; sauvegarderTaches(); rendu(); }
+}
+
+function supprimer(id) {
+    const el = document.querySelector(`[data-id="${id}"]`);
+    if (el) {
+        el.style.animation = "slideOut .25s ease forwards";
+        setTimeout(() => {
+            taches = taches.filter(t => t.id !== id);
+            sauvegarderTaches();
+            rendu();
+        }, 240);
+    } else {
+        taches = taches.filter(t => t.id !== id);
+        sauvegarderTaches();
+        rendu();
+    }
+}
+
+function modifierTache(id, texte, priorite, categorie) {
+    const t = taches.find(t => t.id === id);
+    if (t) { Object.assign(t, { texte, priorite, categorie }); sauvegarderTaches(); rendu(); }
+}
+
+function effacerTerminees() {
+    const n = taches.filter(t => t.terminee).length;
+    if (!n) return;
+    if (confirm(`Supprimer ${n} tâche(s) terminée(s) ?`)) {
+        taches = taches.filter(t => !t.terminee);
+        sauvegarderTaches();
+        rendu();
+    }
+}
+
+// ═══════════════════════════════════════════════════════
+//  FILTRAGE & TRI
+// ═══════════════════════════════════════════════════════
+const PRIO_ORDRE = { haute: 0, normale: 1, basse: 2 };
+
+function tachesFiltrees() {
+    let liste = taches.filter(t => {
+        if (filtre === "actives")   return !t.terminee;
+        if (filtre === "terminées") return t.terminee;
+        return true;
+    });
+    if (recherche) {
+        const r = recherche.toLowerCase();
+        liste = liste.filter(t =>
+            t.texte.toLowerCase().includes(r) ||
+            t.categorie.toLowerCase().includes(r)
+        );
+    }
+    switch (triMode) {
+        case "date-asc":  liste.sort((a,b) => a.id - b.id); break;
+        case "date-desc": liste.sort((a,b) => b.id - a.id); break;
+        case "prio":      liste.sort((a,b) => PRIO_ORDRE[a.priorite] - PRIO_ORDRE[b.priorite]); break;
+        case "alpha":     liste.sort((a,b) => a.texte.localeCompare(b.texte, "fr")); break;
+    }
+    return liste;
+}
+
+// ═══════════════════════════════════════════════════════
+//  RENDU
+// ═══════════════════════════════════════════════════════
+function formaterDate(iso) {
+    const d = new Date(iso);
+    const auj = new Date();
+    const hier = new Date(auj); hier.setDate(hier.getDate() - 1);
+    if (d.toDateString() === auj.toDateString()) return "Aujourd'hui";
+    if (d.toDateString() === hier.toDateString()) return "Hier";
+    return d.toLocaleDateString("fr-FR", { day:"numeric", month:"short" });
+}
+
+function creerElementTache(t) {
+    const div = document.createElement("div");
+    div.className = `tache prio-${t.priorite} slide-in ${t.terminee ? "terminee" : ""}`;
+    div.dataset.id = t.id;
+
+    div.innerHTML = `
+        <div class="checkbox ${t.terminee ? "checked" : ""}" data-id="${t.id}"></div>
+        <div class="tache-info">
+            <div class="tache-texte">${echapper(t.texte)}</div>
+            <div class="tache-meta">
+                <span class="badge badge-${t.priorite}">${t.priorite}</span>
+                <span class="badge badge-cat">${t.categorie}</span>
+                <span class="tache-date">${formaterDate(t.creeA)}</span>
+            </div>
+        </div>
+        <div class="tache-actions">
+            <button class="btn-icone btn-edit" title="Modifier" data-id="${t.id}">✏️</button>
+            <button class="btn-icone btn-delete" title="Supprimer" data-id="${t.id}">🗑</button>
+        </div>
+    `;
+
+    div.querySelector(".checkbox").addEventListener("click", () => basculer(t.id));
+    div.querySelector(".btn-edit").addEventListener("click", () => ouvrirModal(t.id));
+    div.querySelector(".btn-delete").addEventListener("click", () => supprimer(t.id));
+
+    return div;
+}
+
+function rendu() {
+    const liste   = document.getElementById("liste-taches");
+    const filtrees = tachesFiltrees();
+
+    liste.innerHTML = "";
+
+    if (filtrees.length === 0) {
+        liste.innerHTML = `
+            <div class="vide">
+                <div class="icon">📋</div>
+                <p>${recherche ? "Aucune tâche ne correspond à votre recherche." : "Aucune tâche ici. Ajoutez-en une !"}</p>
+            </div>`;
+    } else {
+        const frag = document.createDocumentFragment();
+        filtrees.forEach(t => frag.appendChild(creerElementTache(t)));
+        liste.appendChild(frag);
+    }
+
+    // Stats
+    const total     = taches.length;
+    const faites    = taches.filter(t => t.terminee).length;
+    const restantes = total - faites;
+    const hautes    = taches.filter(t => t.priorite === "haute" && !t.terminee).length;
+
+    document.getElementById("stat-total").textContent     = total;
+    document.getElementById("stat-faites").textContent    = faites;
+    document.getElementById("stat-restantes").textContent = restantes;
+    document.getElementById("stat-hautes").textContent    = hautes;
+
+    const pct = total ? Math.round((faites / total) * 100) : 0;
+    document.getElementById("progress").style.width = pct + "%";
+}
+
+function echapper(str) {
+    return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+// ═══════════════════════════════════════════════════════
+//  MODAL
+// ═══════════════════════════════════════════════════════
+function ouvrirModal(id) {
+    const t = taches.find(t => t.id === id);
+    if (!t) return;
+    editId = id;
+    document.getElementById("edit-texte").value        = t.texte;
+    document.getElementById("edit-priorite").value     = t.priorite;
+    document.getElementById("edit-categorie").value    = t.categorie;
+    document.getElementById("modal").classList.add("visible");
+    document.getElementById("edit-texte").focus();
+}
+
+function fermerModal() {
+    document.getElementById("modal").classList.remove("visible");
+    editId = null;
+}
+
+document.getElementById("btn-annuler").addEventListener("click", fermerModal);
+document.getElementById("modal").addEventListener("click", e => { if (e.target === e.currentTarget) fermerModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") fermerModal(); });
+
+document.getElementById("btn-sauvegarder").addEventListener("click", () => {
+    const texte = document.getElementById("edit-texte").value.trim();
+    if (!texte) { document.getElementById("edit-texte").focus(); return; }
+    modifierTache(
+        editId,
+        texte,
+        document.getElementById("edit-priorite").value,
+        document.getElementById("edit-categorie").value
+    );
+    fermerModal();
+});
+
+// ═══════════════════════════════════════════════════════
+//  ÉVÉNEMENTS PRINCIPAUX
+// ═══════════════════════════════════════════════════════
+function ajouterDepuisFormulaire() {
+    const texte = document.getElementById("input-tache").value.trim();
+    if (!texte) { document.getElementById("input-tache").focus(); return; }
+    ajouterTache(
+        texte,
+        document.getElementById("sel-priorite").value,
+        document.getElementById("sel-categorie").value
+    );
+    document.getElementById("input-tache").value = "";
+    document.getElementById("input-tache").focus();
+}
+
+document.getElementById("btn-ajouter").addEventListener("click", ajouterDepuisFormulaire);
+document.getElementById("input-tache").addEventListener("keypress", e => {
+    if (e.key === "Enter") ajouterDepuisFormulaire();
+});
+
+// Filtres
+document.querySelectorAll(".btn-filtre").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.querySelectorAll(".btn-filtre").forEach(b => b.classList.remove("actif"));
+        btn.classList.add("actif");
+        filtre = btn.dataset.filtre;
+        rendu();
+    });
+});
+
+// Recherche (debounce 250ms)
+let timer;
+document.getElementById("input-recherche").addEventListener("input", e => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { recherche = e.target.value; rendu(); }, 250);
+});
+
+// Tri cyclique
+const MODES_TRI = ["date-desc", "date-asc", "prio", "alpha"];
+const LABELS_TRI = { "date-desc":"Récent ↓", "date-asc":"Ancien ↑", "prio":"Priorité", "alpha":"A-Z" };
+document.getElementById("btn-trier").addEventListener("click", function() {
+    const idx = MODES_TRI.indexOf(triMode);
+    triMode = MODES_TRI[(idx + 1) % MODES_TRI.length];
+    this.textContent = LABELS_TRI[triMode];
+    rendu();
+});
+
+document.getElementById("btn-effacer-faites").addEventListener("click", effacerTerminees);
+
+// ═══════════════════════════════════════════════════════
+//  DONNÉES INITIALES (si premier lancement)
+// ═══════════════════════════════════════════════════════
+if (taches.length === 0) {
+    [
+        { texte:"📖 Lire la section Async du cours JS", priorite:"haute", categorie:"étude" },
+        { texte:"🏋️ Faire 30 minutes de sport", priorite:"normale", categorie:"santé" },
+        { texte:"🛒 Acheter des légumes frais", priorite:"basse", categorie:"courses" },
+        { texte:"💻 Finir le projet calculatrice", priorite:"haute", categorie:"travail" },
+        { texte:"📧 Répondre aux emails professionnels", priorite:"normale", categorie:"travail" },
+    ].forEach(({ texte, priorite, categorie }) => ajouterTache(texte, priorite, categorie));
+    taches[2].terminee = true; // Marquer une tâche comme terminée pour la démo
+    sauvegarderTaches();
+}
+
+rendu();
+</script>
+</body>
+</html>

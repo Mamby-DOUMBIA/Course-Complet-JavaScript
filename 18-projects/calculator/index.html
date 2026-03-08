@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculatrice JavaScript</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .calculatrice {
+            background: #1e1e2e;
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.05);
+            width: 320px;
+        }
+        .titre {
+            text-align: center;
+            color: #a29bfe;
+            font-size: 12px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+            opacity: 0.7;
+        }
+        .ecran {
+            background: #13131f;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            min-height: 110px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: flex-end;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .ecran .expression {
+            color: rgba(255,255,255,0.35);
+            font-size: 13px;
+            min-height: 18px;
+            word-break: break-all;
+            text-align: right;
+            margin-bottom: 6px;
+        }
+        .ecran .resultat {
+            color: white;
+            font-size: 2.5em;
+            font-weight: 300;
+            word-break: break-all;
+            text-align: right;
+            transition: font-size 0.15s;
+            line-height: 1.1;
+        }
+        .ecran .resultat.long { font-size: 1.9em; }
+        .ecran .resultat.tres-long { font-size: 1.4em; }
+        .grille {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+        .btn {
+            padding: 18px 10px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.05em;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.12s ease;
+            user-select: none;
+        }
+        .btn:active { transform: scale(0.91); }
+        .btn-chiffre { background: #2a2a3e; color: white; }
+        .btn-chiffre:hover { background: #3a3a52; }
+        .btn-operateur { background: #3d2b6b; color: #c6b8ff; }
+        .btn-operateur:hover { background: #4d3b7b; }
+        .btn-operateur.actif { background: #a29bfe; color: #1e1e2e; }
+        .btn-egal {
+            background: linear-gradient(135deg, #a29bfe, #6c5ce7);
+            color: white;
+            box-shadow: 0 4px 15px rgba(162,155,254,0.3);
+        }
+        .btn-egal:hover { box-shadow: 0 6px 20px rgba(162,155,254,0.5); transform: translateY(-1px); }
+        .btn-action { background: #2d2d42; color: #74b9ff; }
+        .btn-action:hover { background: #3d3d55; }
+        .btn-effacer { background: #3d1f1f; color: #e17055; }
+        .btn-effacer:hover { background: #4d2f2f; }
+        .btn-large { grid-column: span 2; }
+        .historique-section { margin-top: 16px; }
+        .btn-historique {
+            width: 100%;
+            padding: 8px;
+            background: transparent;
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 8px;
+            color: rgba(255,255,255,0.3);
+            font-size: 11px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-historique:hover { border-color: rgba(162,155,254,0.3); color: #a29bfe; }
+        .historique-liste {
+            list-style: none;
+            margin-top: 10px;
+            max-height: 160px;
+            overflow-y: auto;
+            display: none;
+        }
+        .historique-liste.visible { display: block; }
+        .historique-item {
+            padding: 7px 10px;
+            border-radius: 8px;
+            margin-bottom: 4px;
+            cursor: pointer;
+            transition: background 0.15s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .historique-item:hover { background: rgba(255,255,255,0.05); }
+        .hist-expression { color: rgba(255,255,255,0.35); font-size: 12px; }
+        .hist-resultat { color: #a29bfe; font-size: 14px; font-weight: 500; }
+        .historique-liste::-webkit-scrollbar { width: 4px; }
+        .historique-liste::-webkit-scrollbar-track { background: transparent; }
+        .historique-liste::-webkit-scrollbar-thumb { background: rgba(162,155,254,0.3); border-radius: 2px; }
+        @keyframes flash { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+        .flash { animation: flash 0.15s ease; }
+    </style>
+</head>
+<body>
+<div class="calculatrice">
+    <p class="titre">⚡ Calculatrice JS</p>
+
+    <div class="ecran">
+        <div class="expression" id="expression"></div>
+        <div class="resultat" id="resultat">0</div>
+    </div>
+
+    <div class="grille">
+        <!-- Rangée 1 -->
+        <button class="btn btn-effacer" data-action="effacer">AC</button>
+        <button class="btn btn-action"  data-action="plusMoins">+/−</button>
+        <button class="btn btn-action"  data-action="pourcentage">%</button>
+        <button class="btn btn-operateur" data-op="÷">÷</button>
+
+        <!-- Rangée 2 -->
+        <button class="btn btn-chiffre" data-chiffre="7">7</button>
+        <button class="btn btn-chiffre" data-chiffre="8">8</button>
+        <button class="btn btn-chiffre" data-chiffre="9">9</button>
+        <button class="btn btn-operateur" data-op="×">×</button>
+
+        <!-- Rangée 3 -->
+        <button class="btn btn-chiffre" data-chiffre="4">4</button>
+        <button class="btn btn-chiffre" data-chiffre="5">5</button>
+        <button class="btn btn-chiffre" data-chiffre="6">6</button>
+        <button class="btn btn-operateur" data-op="−">−</button>
+
+        <!-- Rangée 4 -->
+        <button class="btn btn-chiffre" data-chiffre="1">1</button>
+        <button class="btn btn-chiffre" data-chiffre="2">2</button>
+        <button class="btn btn-chiffre" data-chiffre="3">3</button>
+        <button class="btn btn-operateur" data-op="+">+</button>
+
+        <!-- Rangée 5 -->
+        <button class="btn btn-chiffre btn-large" data-chiffre="0">0</button>
+        <button class="btn btn-chiffre" data-action="virgule">,</button>
+        <button class="btn btn-egal" data-action="egal">=</button>
+    </div>
+
+    <!-- Historique -->
+    <div class="historique-section">
+        <button class="btn-historique" id="btnHistorique">Historique ▾</button>
+        <ul class="historique-liste" id="historiqueList"></ul>
+    </div>
+</div>
+
+<script>
+    // ═══════════════════════════════════════════════════════
+    //  ÉTAT DE LA CALCULATRICE
+    // ═══════════════════════════════════════════════════════
+    let affichage     = "0";      // Valeur visible à l'écran
+    let premier       = null;     // Premier opérande
+    let operateur     = null;     // Opérateur en attente
+    let attendre      = false;    // Attend un deuxième opérande
+    let historique    = [];       // Historique des calculs
+
+    // ═══════════════════════════════════════════════════════
+    //  RÉFÉRENCES DOM
+    // ═══════════════════════════════════════════════════════
+    const ecranResultat  = document.getElementById("resultat");
+    const ecranExpression = document.getElementById("expression");
+    const btnHistorique  = document.getElementById("btnHistorique");
+    const historiqueList = document.getElementById("historiqueList");
+
+    // ═══════════════════════════════════════════════════════
+    //  MISE À JOUR DE L'AFFICHAGE
+    // ═══════════════════════════════════════════════════════
+    function mettreAJourEcran() {
+        // Formater le nombre pour l'affichage
+        let affich = affichage;
+        if (!isNaN(affichage) && affichage !== "") {
+            const n = parseFloat(affichage);
+            if (Number.isFinite(n)) {
+                // Utiliser la notation locale française (virgule comme séparateur décimal)
+                affich = n.toLocaleString("fr-FR", { maximumFractionDigits: 10 });
+                // Si l'utilisateur est en train de saisir une décimale, conserver la virgule finale
+                if (affichage.endsWith(".")) affich += ",";
+            }
+        }
+        ecranResultat.textContent = affich;
+
+        // Adapter la taille de police selon la longueur
+        ecranResultat.classList.remove("long", "tres-long");
+        if (affich.length > 12) ecranResultat.classList.add("tres-long");
+        else if (affich.length > 8) ecranResultat.classList.add("long");
+    }
+
+    function mettreAJourExpression() {
+        if (premier !== null && operateur) {
+            const op = operateur;
+            ecranExpression.textContent = `${premier.toLocaleString("fr-FR")} ${op}`;
+        } else {
+            ecranExpression.textContent = "";
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════
+    //  LOGIQUE DE CALCUL
+    // ═══════════════════════════════════════════════════════
+    function calculer(a, b, op) {
+        switch (op) {
+            case "+": return a + b;
+            case "−": return a - b;
+            case "×": return a * b;
+            case "÷":
+                if (b === 0) return "Erreur";
+                return a / b;
+            default: return b;
+        }
+    }
+
+    function arrondir(n) {
+        // Arrondir à 10 décimales pour éviter les erreurs flottantes (ex: 0.1+0.2)
+        return Math.round(n * 1e10) / 1e10;
+    }
+
+    // ═══════════════════════════════════════════════════════
+    //  GESTION DES SAISIES
+    // ═══════════════════════════════════════════════════════
+    function saisirChiffre(chiffre) {
+        if (attendre) {
+            affichage = chiffre;
+            attendre  = false;
+        } else {
+            affichage = affichage === "0" ? chiffre : affichage + chiffre;
+        }
+        mettreAJourEcran();
+    }
+
+    function saisirVirgule() {
+        if (attendre) { affichage = "0."; attendre = false; }
+        else if (!affichage.includes(".")) affichage += ".";
+        mettreAJourEcran();
+    }
+
+    function saisirOperateur(op) {
+        const courant = parseFloat(affichage);
+
+        // Si une opération est en cours, la terminer d'abord
+        if (premier !== null && !attendre) {
+            const res = calculer(premier, courant, operateur);
+            if (res === "Erreur") { affichage = "Erreur"; mettreAJourEcran(); reinitialiser(); return; }
+            affichage = String(arrondir(res));
+            mettreAJourEcran();
+            premier = arrondir(res);
+        } else {
+            premier = courant;
+        }
+
+        operateur = op;
+        attendre  = true;
+
+        // Surligner l'opérateur actif
+        document.querySelectorAll(".btn-operateur").forEach(b => b.classList.remove("actif"));
+        document.querySelectorAll(".btn-operateur").forEach(b => {
+            if (b.dataset.op === op) b.classList.add("actif");
+        });
+
+        mettreAJourExpression();
+    }
+
+    function calculerEgal() {
+        if (premier === null || operateur === null) return;
+
+        const courant = parseFloat(affichage);
+        const expression = `${premier.toLocaleString("fr-FR")} ${operateur} ${courant.toLocaleString("fr-FR")}`;
+        const res = calculer(premier, courant, operateur);
+
+        if (res === "Erreur") {
+            affichage = "Erreur";
+            mettreAJourEcran();
+            reinitialiser();
+            return;
+        }
+
+        const resultatArrondi = arrondir(res);
+
+        // Ajouter à l'historique
+        ajouterHistorique(expression, resultatArrondi);
+
+        ecranExpression.textContent = `${expression} =`;
+        affichage = String(resultatArrondi);
+
+        premier   = null;
+        operateur = null;
+        attendre  = true;
+
+        document.querySelectorAll(".btn-operateur").forEach(b => b.classList.remove("actif"));
+
+        mettreAJourEcran();
+    }
+
+    function effacer() {
+        affichage = "0";
+        reinitialiser();
+        ecranExpression.textContent = "";
+        mettreAJourEcran();
+    }
+
+    function reinitialiser() {
+        premier   = null;
+        operateur = null;
+        attendre  = false;
+        document.querySelectorAll(".btn-operateur").forEach(b => b.classList.remove("actif"));
+    }
+
+    function plusMoins() {
+        if (affichage === "0" || affichage === "Erreur") return;
+        affichage = affichage.startsWith("-") ? affichage.slice(1) : "-" + affichage;
+        mettreAJourEcran();
+    }
+
+    function pourcentage() {
+        const n = parseFloat(affichage);
+        if (isNaN(n)) return;
+        affichage = String(arrondir(n / 100));
+        mettreAJourEcran();
+    }
+
+    // ═══════════════════════════════════════════════════════
+    //  HISTORIQUE
+    // ═══════════════════════════════════════════════════════
+    function ajouterHistorique(expression, resultat) {
+        historique.unshift({ expression, resultat });
+        if (historique.length > 20) historique.pop();
+        afficherHistorique();
+    }
+
+    function afficherHistorique() {
+        historiqueList.innerHTML = "";
+        if (historique.length === 0) {
+            historiqueList.innerHTML = `<li style="color:rgba(255,255,255,0.2);font-size:12px;text-align:center;padding:10px">Aucun calcul</li>`;
+            return;
+        }
+        historique.forEach(({ expression, resultat }) => {
+            const li = document.createElement("li");
+            li.className = "historique-item";
+            li.innerHTML = `
+                <span class="hist-expression">${expression}</span>
+                <span class="hist-resultat">= ${resultat.toLocaleString("fr-FR")}</span>
+            `;
+            // Cliquer sur un élément de l'historique recharge le résultat
+            li.addEventListener("click", () => {
+                affichage = String(resultat);
+                attendre  = true;
+                mettreAJourEcran();
+                ecranExpression.textContent = expression + " =";
+            });
+            historiqueList.appendChild(li);
+        });
+    }
+
+    // ═══════════════════════════════════════════════════════
+    //  ÉVÉNEMENTS — Boutons
+    // ═══════════════════════════════════════════════════════
+    document.querySelectorAll("[data-chiffre]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            flashBtn(btn);
+            saisirChiffre(btn.dataset.chiffre);
+        });
+    });
+
+    document.querySelectorAll("[data-op]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            flashBtn(btn);
+            saisirOperateur(btn.dataset.op);
+        });
+    });
+
+    document.querySelectorAll("[data-action]").forEach(btn => {
+        btn.addEventListener("click", () => {
+            flashBtn(btn);
+            switch (btn.dataset.action) {
+                case "effacer":    effacer(); break;
+                case "plusMoins":  plusMoins(); break;
+                case "pourcentage": pourcentage(); break;
+                case "virgule":    saisirVirgule(); break;
+                case "egal":       calculerEgal(); break;
+            }
+        });
+    });
+
+    btnHistorique.addEventListener("click", () => {
+        historiqueList.classList.toggle("visible");
+        btnHistorique.textContent = historiqueList.classList.contains("visible")
+            ? "Historique ▴"
+            : "Historique ▾";
+    });
+
+    // ═══════════════════════════════════════════════════════
+    //  ÉVÉNEMENTS — Clavier
+    // ═══════════════════════════════════════════════════════
+    const mapClavier = {
+        "0":"0","1":"1","2":"2","3":"3","4":"4",
+        "5":"5","6":"6","7":"7","8":"8","9":"9"
+    };
+    const mapOp = { "+":"+", "-":"−", "*":"×", "/":"÷" };
+
+    document.addEventListener("keydown", (e) => {
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+        if (mapClavier[e.key] !== undefined) {
+            saisirChiffre(mapClavier[e.key]);
+            animerBouton(`[data-chiffre="${e.key}"]`);
+        } else if (mapOp[e.key]) {
+            saisirOperateur(mapOp[e.key]);
+            animerBouton(`[data-op="${mapOp[e.key]}"]`);
+        } else if (e.key === "Enter" || e.key === "=") {
+            calculerEgal();
+            animerBouton("[data-action='egal']");
+        } else if (e.key === "Backspace") {
+            if (affichage.length > 1 && !attendre) affichage = affichage.slice(0, -1);
+            else affichage = "0";
+            mettreAJourEcran();
+        } else if (e.key === "Escape") {
+            effacer();
+        } else if (e.key === "," || e.key === ".") {
+            saisirVirgule();
+        } else if (e.key === "%") {
+            pourcentage();
+        }
+    });
+
+    function flashBtn(btn) {
+        btn.classList.add("flash");
+        setTimeout(() => btn.classList.remove("flash"), 150);
+    }
+    function animerBouton(selecteur) {
+        const btn = document.querySelector(selecteur);
+        if (btn) flashBtn(btn);
+    }
+
+    // Initialisation
+    mettreAJourEcran();
+    afficherHistorique();
+</script>
+</body>
+</html>

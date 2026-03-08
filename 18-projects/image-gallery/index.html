@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Galerie d'Images — JavaScript</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            min-height: 100vh;
+            background: #0a0a0f;
+            color: white;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+
+        header {
+            padding: 24px 32px;
+            background: rgba(255,255,255,0.03);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: gap;
+            gap: 16px;
+        }
+
+        h1 { font-size: 22px; font-weight: 600; }
+        h1 span { color: #7b9cff; }
+
+        .controles {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .recherche-input {
+            padding: 10px 16px;
+            background: rgba(255,255,255,0.07);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            color: white;
+            font-size: 14px;
+            outline: none;
+            width: 220px;
+            transition: border-color 0.2s;
+        }
+        .recherche-input:focus { border-color: #7b9cff; }
+        .recherche-input::placeholder { color: rgba(255,255,255,0.3); }
+
+        .filtre-btn {
+            padding: 8px 16px;
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 20px;
+            background: transparent;
+            color: rgba(255,255,255,0.6);
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+        .filtre-btn:hover, .filtre-btn.actif {
+            background: #7b9cff;
+            border-color: #7b9cff;
+            color: white;
+        }
+
+        .tri-select {
+            padding: 8px 12px;
+            background: rgba(255,255,255,0.07);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            color: white;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .tri-select option { background: #1a1a2e; }
+
+        /* Galerie */
+        main { padding: 32px; }
+
+        .stats {
+            font-size: 13px;
+            color: rgba(255,255,255,0.4);
+            margin-bottom: 20px;
+        }
+
+        .galerie {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .carte-image {
+            background: rgba(255,255,255,0.04);
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.06);
+            transition: transform 0.3s, box-shadow 0.3s;
+            cursor: pointer;
+            animation: fadeInUp 0.4s ease both;
+        }
+
+        .carte-image:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .image-container {
+            position: relative;
+            aspect-ratio: 16/10;
+            overflow: hidden;
+            background: rgba(255,255,255,0.03);
+        }
+
+        .image-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.4s ease;
+            display: block;
+        }
+
+        .carte-image:hover .image-container img { transform: scale(1.06); }
+
+        .image-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(0,0,0,0.7) 0%, transparent 50%);
+            opacity: 0;
+            transition: opacity 0.3s;
+            display: flex;
+            align-items: flex-end;
+            padding: 16px;
+            gap: 8px;
+        }
+
+        .carte-image:hover .image-overlay { opacity: 1; }
+
+        .overlay-btn {
+            padding: 6px 12px;
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 20px;
+            background: rgba(0,0,0,0.4);
+            color: white;
+            font-size: 12px;
+            cursor: pointer;
+            backdrop-filter: blur(4px);
+            transition: background 0.2s;
+        }
+        .overlay-btn:hover { background: rgba(255,255,255,0.2); }
+
+        .carte-infos {
+            padding: 16px;
+        }
+
+        .carte-titre {
+            font-size: 15px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .carte-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .carte-categorie {
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            background: rgba(123, 156, 255, 0.15);
+            color: #7b9cff;
+        }
+
+        .carte-like {
+            background: transparent;
+            border: none;
+            color: rgba(255,255,255,0.5);
+            cursor: pointer;
+            font-size: 14px;
+            transition: color 0.2s, transform 0.1s;
+            padding: 4px 8px;
+            border-radius: 8px;
+        }
+        .carte-like:hover { color: #ff7b9c; transform: scale(1.15); }
+        .carte-like.aime { color: #ff7b9c; }
+
+        /* Lightbox */
+        .lightbox {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.92);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .lightbox.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .lightbox-contenu {
+            max-width: 900px;
+            width: 100%;
+            position: relative;
+            animation: lightboxIn 0.3s ease;
+        }
+
+        @keyframes lightboxIn {
+            from { transform: scale(0.92); opacity: 0; }
+            to   { transform: scale(1); opacity: 1; }
+        }
+
+        .lightbox-contenu img {
+            width: 100%;
+            border-radius: 16px;
+            display: block;
+            max-height: 70vh;
+            object-fit: contain;
+        }
+
+        .lightbox-infos {
+            margin-top: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .lightbox-titre { font-size: 20px; font-weight: 600; }
+        .lightbox-desc { font-size: 14px; color: rgba(255,255,255,0.5); margin-top: 4px; }
+
+        .lightbox-fermer {
+            position: absolute;
+            top: -44px;
+            right: 0;
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 8px 14px;
+            border-radius: 8px;
+            transition: background 0.2s;
+        }
+        .lightbox-fermer:hover { background: rgba(255,255,255,0.2); }
+
+        .lightbox-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 12px 16px;
+            border-radius: 50%;
+            transition: background 0.2s;
+        }
+        .lightbox-nav:hover { background: rgba(255,255,255,0.25); }
+        .lightbox-prev { left: -60px; }
+        .lightbox-next { right: -60px; }
+
+        .vide { text-align: center; padding: 80px; color: rgba(255,255,255,0.3); }
+        .vide div { font-size: 48px; margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>📸 <span>Galerie</span> JS</h1>
+        <div class="controles">
+            <input type="text" class="recherche-input" id="recherche" placeholder="Rechercher..." />
+            <button class="filtre-btn actif" data-filtre="tous">Tous</button>
+            <button class="filtre-btn" data-filtre="nature">🌿 Nature</button>
+            <button class="filtre-btn" data-filtre="ville">🏙️ Ville</button>
+            <button class="filtre-btn" data-filtre="architecture">🏛️ Architecture</button>
+            <button class="filtre-btn" data-filtre="abstrait">🎨 Abstrait</button>
+            <select class="tri-select" id="tri">
+                <option value="recent">Plus récent</option>
+                <option value="titre">Titre A-Z</option>
+                <option value="likes">Plus aimés</option>
+            </select>
+        </div>
+    </header>
+
+    <main>
+        <div class="stats" id="stats"></div>
+        <div class="galerie" id="galerie"></div>
+    </main>
+
+    <!-- Lightbox -->
+    <div class="lightbox" id="lightbox">
+        <div class="lightbox-contenu">
+            <button class="lightbox-fermer" id="fermerLightbox">✕</button>
+            <button class="lightbox-nav lightbox-prev" id="prevImg">‹</button>
+            <img id="lightboxImg" src="" alt="" />
+            <button class="lightbox-nav lightbox-next" id="nextImg">›</button>
+            <div class="lightbox-infos">
+                <div>
+                    <div class="lightbox-titre" id="lightboxTitre"></div>
+                    <div class="lightbox-desc" id="lightboxDesc"></div>
+                </div>
+                <span class="carte-categorie" id="lightboxCateg"></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // ═══════════════════════════════════════════════════════════════════════════
+    // GALERIE D'IMAGES — Utilise Picsum Photos (images gratuites)
+    // ═══════════════════════════════════════════════════════════════════════════
+
+    // ─── Données des images ───────────────────────────────────────────────────
+    // Utilise Picsum Photos : https://picsum.photos/
+    const IMAGES = [
+        { id: 1, titre: "Forêt mystérieuse", categorie: "nature", picsum: 10, date: "2024-01-15", auteur: "John Doe", desc: "Une forêt dense enveloppée de brume matinale." },
+        { id: 2, titre: "Coucher de soleil urbain", categorie: "ville", picsum: 20, date: "2024-01-20", auteur: "Jane Smith", desc: "Le soleil se couche sur les toits de la ville." },
+        { id: 3, titre: "Cathédrale gothique", categorie: "architecture", picsum: 30, date: "2024-01-25", auteur: "Paul Martin", desc: "Les arcs-boutants d'une cathédrale médiévale." },
+        { id: 4, titre: "Dégradé coloré", categorie: "abstrait", picsum: 40, date: "2024-02-01", auteur: "Alice Dupont", desc: "Un jeu de couleurs et de formes géométriques." },
+        { id: 5, titre: "Lac de montagne", categorie: "nature", picsum: 50, date: "2024-02-05", auteur: "Bob Martin", desc: "Un lac alpin aux eaux cristallines." },
+        { id: 6, titre: "Ruelle pavée", categorie: "ville", picsum: 60, date: "2024-02-10", auteur: "Claire Moreau", desc: "Une vieille ruelle pavée dans un quartier historique." },
+        { id: 7, titre: "Pont suspendu", categorie: "architecture", picsum: 70, date: "2024-02-15", auteur: "David Blanc", desc: "Un pont suspendu au-dessus d'un canyon profond." },
+        { id: 8, titre: "Vagues fractales", categorie: "abstrait", picsum: 80, date: "2024-02-20", auteur: "Eve Petit", desc: "Des motifs fractals inspirés des vagues de l'océan." },
+        { id: 9, titre: "Prairie fleurie", categorie: "nature", picsum: 90, date: "2024-03-01", auteur: "François Legrand", desc: "Un champ de fleurs sauvages au printemps." },
+        { id: 10, titre: "Gratte-ciels", categorie: "ville", picsum: 100, date: "2024-03-05", auteur: "Gina Renard", desc: "La silhouette des gratte-ciels au crépuscule." },
+        { id: 11, titre: "Arc de triomphe", categorie: "architecture", picsum: 110, date: "2024-03-10", auteur: "Hugo Durand", desc: "Un monument triomphal photographié en contre-plongée." },
+        { id: 12, titre: "Lumières néon", categorie: "abstrait", picsum: 120, date: "2024-03-15", auteur: "Iris Fontenay", desc: "Des reflets néon sur une surface humide." },
+        { id: 13, titre: "Cascades tropicales", categorie: "nature", picsum: 130, date: "2024-03-20", auteur: "Jules Marchand", desc: "Une cascade tropicale dans une forêt luxuriante." },
+        { id: 14, titre: "Marché nocturne", categorie: "ville", picsum: 140, date: "2024-03-25", auteur: "Karen Lefebvre", desc: "L'effervescence d'un marché nocturne animé." },
+        { id: 15, titre: "Palais de verre", categorie: "architecture", picsum: 150, date: "2024-04-01", auteur: "Louis Girard", desc: "Un bâtiment moderniste entièrement vitré." },
+        { id: 16, titre: "Explosion de couleurs", categorie: "abstrait", picsum: 160, date: "2024-04-05", auteur: "Marie Bonnet", desc: "Une composition colorée pleine d'énergie." },
+    ].map(img => ({ ...img, likes: Math.floor(Math.random() * 200) + 5, aime: false }));
+
+    // ─── État de l'application ────────────────────────────────────────────────
+    let etat = {
+        images: [...IMAGES],
+        filtreCategorie: "tous",
+        recherche: "",
+        tri: "recent",
+        indexLightbox: -1
+    };
+
+    // ─── Filtrage et tri ──────────────────────────────────────────────────────
+    function imagesFiltrees() {
+        let images = [...etat.images];
+
+        if (etat.filtreCategorie !== "tous") {
+            images = images.filter(img => img.categorie === etat.filtreCategorie);
+        }
+
+        if (etat.recherche) {
+            const t = etat.recherche.toLowerCase();
+            images = images.filter(img =>
+                img.titre.toLowerCase().includes(t) ||
+                img.auteur.toLowerCase().includes(t) ||
+                img.desc.toLowerCase().includes(t)
+            );
+        }
+
+        switch (etat.tri) {
+            case "recent": images.sort((a, b) => new Date(b.date) - new Date(a.date)); break;
+            case "titre":  images.sort((a, b) => a.titre.localeCompare(b.titre)); break;
+            case "likes":  images.sort((a, b) => b.likes - a.likes); break;
+        }
+
+        return images;
+    }
+
+    // ─── Rendu galerie ────────────────────────────────────────────────────────
+    function rendreCarte(img, indexVisible) {
+        return `
+            <div class="carte-image" data-id="${img.id}" style="animation-delay:${indexVisible * 0.04}s">
+                <div class="image-container">
+                    <img
+                        src="https://picsum.photos/seed/${img.picsum}/600/375"
+                        alt="${img.titre}"
+                        loading="lazy"
+                    />
+                    <div class="image-overlay">
+                        <button class="overlay-btn btn-voir" data-id="${img.id}">🔍 Agrandir</button>
+                        <button class="overlay-btn btn-info" data-id="${img.id}">ℹ️ Infos</button>
+                    </div>
+                </div>
+                <div class="carte-infos">
+                    <div class="carte-titre" title="${img.titre}">${img.titre}</div>
+                    <div class="carte-meta">
+                        <span class="carte-categorie">${img.categorie}</span>
+                        <button class="carte-like ${img.aime ? 'aime' : ''}" data-id="${img.id}">
+                            ${img.aime ? '❤️' : '🤍'} ${img.likes}
+                        </button>
+                    </div>
+                </div>
+            </div>`;
+    }
+
+    function rendreGalerie() {
+        const galerie = document.getElementById("galerie");
+        const stats = document.getElementById("stats");
+        const images = imagesFiltrees();
+
+        stats.textContent = `${images.length} image${images.length !== 1 ? "s" : ""} affichée${images.length !== 1 ? "s" : ""}`;
+
+        if (images.length === 0) {
+            galerie.innerHTML = `<div class="vide" style="grid-column:1/-1"><div>🔍</div><p>Aucune image ne correspond à votre recherche.</p></div>`;
+            return;
+        }
+
+        galerie.innerHTML = images.map((img, i) => rendreCarte(img, i)).join("");
+
+        // Événements des cartes
+        galerie.querySelectorAll(".btn-voir").forEach(btn => {
+            btn.addEventListener("click", e => {
+                e.stopPropagation();
+                const img = images.find(i => i.id === Number(btn.dataset.id));
+                ouvrirLightbox(images.indexOf(img));
+            });
+        });
+
+        galerie.querySelectorAll(".carte-like").forEach(btn => {
+            btn.addEventListener("click", e => {
+                e.stopPropagation();
+                toggleLike(Number(btn.dataset.id));
+            });
+        });
+
+        galerie.querySelectorAll(".carte-image").forEach(carte => {
+            carte.addEventListener("click", e => {
+                if (!e.target.closest("button")) {
+                    const img = images.find(i => i.id === Number(carte.dataset.id));
+                    ouvrirLightbox(images.indexOf(img));
+                }
+            });
+        });
+    }
+
+    // ─── Like ─────────────────────────────────────────────────────────────────
+    function toggleLike(id) {
+        const img = etat.images.find(i => i.id === id);
+        if (!img) return;
+        img.aime = !img.aime;
+        img.likes += img.aime ? 1 : -1;
+        rendreGalerie();
+    }
+
+    // ─── Lightbox ─────────────────────────────────────────────────────────────
+    let indicesVisibles = [];
+
+    function ouvrirLightbox(indexParmiVisible) {
+        indicesVisibles = imagesFiltrees();
+        etat.indexLightbox = indexParmiVisible;
+        mettreAJourLightbox();
+        document.getElementById("lightbox").classList.add("visible");
+        document.body.style.overflow = "hidden";
+    }
+
+    function fermerLightbox() {
+        document.getElementById("lightbox").classList.remove("visible");
+        document.body.style.overflow = "";
+        etat.indexLightbox = -1;
+    }
+
+    function mettreAJourLightbox() {
+        const img = indicesVisibles[etat.indexLightbox];
+        if (!img) return;
+        document.getElementById("lightboxImg").src = `https://picsum.photos/seed/${img.picsum}/1200/750`;
+        document.getElementById("lightboxImg").alt = img.titre;
+        document.getElementById("lightboxTitre").textContent = img.titre;
+        document.getElementById("lightboxDesc").textContent = `${img.auteur} · ${new Date(img.date).toLocaleDateString("fr-FR")}`;
+        document.getElementById("lightboxCateg").textContent = img.categorie;
+    }
+
+    function naviguerLightbox(direction) {
+        etat.indexLightbox = (etat.indexLightbox + direction + indicesVisibles.length) % indicesVisibles.length;
+        document.getElementById("lightboxImg").style.opacity = 0;
+        setTimeout(() => {
+            mettreAJourLightbox();
+            document.getElementById("lightboxImg").style.opacity = 1;
+        }, 150);
+    }
+
+    document.getElementById("fermerLightbox").addEventListener("click", fermerLightbox);
+    document.getElementById("prevImg").addEventListener("click", () => naviguerLightbox(-1));
+    document.getElementById("nextImg").addEventListener("click", () => naviguerLightbox(1));
+
+    document.getElementById("lightbox").addEventListener("click", e => {
+        if (e.target === document.getElementById("lightbox")) fermerLightbox();
+    });
+
+    document.addEventListener("keydown", e => {
+        if (document.getElementById("lightbox").classList.contains("visible")) {
+            if (e.key === "Escape") fermerLightbox();
+            if (e.key === "ArrowLeft") naviguerLightbox(-1);
+            if (e.key === "ArrowRight") naviguerLightbox(1);
+        }
+    });
+
+    // ─── Filtres et tri ───────────────────────────────────────────────────────
+    document.querySelectorAll(".filtre-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+            document.querySelectorAll(".filtre-btn").forEach(b => b.classList.remove("actif"));
+            btn.classList.add("actif");
+            etat.filtreCategorie = btn.dataset.filtre;
+            rendreGalerie();
+        });
+    });
+
+    document.getElementById("recherche").addEventListener("input", e => {
+        etat.recherche = e.target.value;
+        rendreGalerie();
+    });
+
+    document.getElementById("tri").addEventListener("change", e => {
+        etat.tri = e.target.value;
+        rendreGalerie();
+    });
+
+    // Démarrage
+    rendreGalerie();
+    </script>
+</body>
+</html>

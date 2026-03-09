@@ -159,4 +159,4 @@ js-course/
 
 ---
 
-*Cours créé avec ❤️ pour les développeurs francophones | Niveau : Débutant → Expert*
+*Cours créé Mamby DOUMBIA avec ❤️ pour les développeurs francophones | Niveau : Débutant → Expert*
